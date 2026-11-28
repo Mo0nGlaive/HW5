@@ -15,14 +15,13 @@ resource "aws_instance" "master" {
   vpc_security_group_ids      = [aws_security_group.public_sg.id]
   associate_public_ip_address = true
 
-  user_data = <<-EOF
-              #cloud-config
-              users:
-                - default
-                - name: ubuntu
-                  ssh_authorized_keys:
-                    - ${file(var.public_key_path)}
-              EOF
+  user_data = templatefile(
+    "${path.module}/cloud-init/cloud-config.yaml",
+    {
+      ssh_public_key = file(var.public_key_path)
+    }
+  )
+  user_data_replace_on_change = true
 
   tags = {
     Name  = "jenkins-master"
@@ -30,23 +29,36 @@ resource "aws_instance" "master" {
   }
 }
 
-resource "aws_spot_instance_request" "worker" {
-  ami                    = data.aws_ami.ubuntu.id
-  instance_type          = "t3.medium"
-  spot_type              = "persistent"
-  subnet_id              = aws_subnet.subnet_private.id
-  vpc_security_group_ids = [aws_security_group.private_sg.id]
-
-  user_data = <<-EOF
-              #cloud-config
-              users:
-                - default
-                - name: ubuntu
-                  ssh_authorized_keys:
-                    - ${file(var.public_key_path)}
-              EOF
-
+resource "aws_instance" "worker" {
+  ami                         = data.aws_ami.ubuntu.id
+  instance_type               = "t3.small"
+  subnet_id                   = aws_subnet.subnet_private.id
+  vpc_security_group_ids      = [aws_security_group.private_sg.id]
   associate_public_ip_address = false
+
+  instance_market_options {
+    market_type = "spot"
+
+    spot_options {
+      spot_instance_type             = "one-time"
+      instance_interruption_behavior = "terminate"
+    }
+  }
+
+  user_data = templatefile(
+    "${path.module}/cloud-init/cloud-config.yaml",
+    {
+      ssh_public_key = file(var.public_key_path)
+    }
+  )
+  user_data_replace_on_change = true
+
+  root_block_device {
+    volume_size           = 20
+    volume_type           = "gp3"
+    encrypted             = true
+    delete_on_termination = true
+  }
 
   tags = {
     Name  = "jenkins-worker"
@@ -61,7 +73,6 @@ resource "local_file" "ansible_inventory" {
     "${path.module}/inventory.tftpl",
     {
       master_public_ip  = aws_instance.master.public_ip
-      worker_private_ip  = aws_spot_instance_request.worker.private_ip
       master_private_ip = aws_instance.master.private_ip
       private_key_path  = pathexpand(var.private_key_path)
     }

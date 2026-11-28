@@ -1,0 +1,6 @@
+#cloud-config
+users:
+  - default
+  - name: ubuntu
+    ssh_authorized_keys:
+      - ${ssh_public_key}
