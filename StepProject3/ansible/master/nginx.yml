@@ -1,0 +1,69 @@
+
+---
+- name: Install and configure Nginx Reverse Proxy
+  hosts: jenkins_master
+  become: true
+  gather_facts: true
+
+  tasks:
+    - name: Update APT cache
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Install Nginx
+      ansible.builtin.apt:
+        name: nginx
+        state: present
+
+    - name: Remove default Nginx site
+      ansible.builtin.file:
+        path: /etc/nginx/sites-enabled/default
+        state: absent
+
+    - name: Deploy Jenkins reverse proxy configuration
+      ansible.builtin.template:
+        src: templates/jenkins.conf.j2
+        dest: /etc/nginx/conf.d/jenkins.conf
+        owner: root
+        group: root
+        mode: '0644'
+      notify: Restart Nginx
+
+    - name: Validate Nginx configuration
+      ansible.builtin.command:
+        cmd: nginx -t
+      changed_when: false
+
+    - name: Enable and start Nginx
+      ansible.builtin.systemd:
+        name: nginx
+        enabled: true
+        state: started
+
+    - name: Wait for Nginx port 80
+      ansible.builtin.wait_for:
+        host: 127.0.0.1
+        port: 80
+        timeout: 60
+
+    - name: Check Jenkins through Nginx
+      ansible.builtin.uri:
+        url: http://127.0.0.1/
+        method: GET
+        status_code:
+          - 200
+          - 403
+          - 503
+        return_content: false
+      register: nginx_jenkins_check
+
+    - name: Display reverse proxy response
+      ansible.builtin.debug:
+        msg: "Nginx returned HTTP {{ nginx_jenkins_check.status }}"
+
+  handlers:
+    - name: Restart Nginx
+      ansible.builtin.systemd:
+        name: nginx
+        state: restarted

@@ -70,10 +70,11 @@ resource "local_file" "ansible_inventory" {
   filename = "${path.module}/../ansible/inventory.ini"
 
   content = templatefile(
-    "${path.module}/inventory.tftpl",
+    "${path.module}/templates/inventory.tftpl",
     {
       master_public_ip  = aws_instance.master.public_ip
       master_private_ip = aws_instance.master.private_ip
+      worker_private_ip = aws_instance.worker.private_ip
       private_key_path  = pathexpand(var.private_key_path)
     }
   )

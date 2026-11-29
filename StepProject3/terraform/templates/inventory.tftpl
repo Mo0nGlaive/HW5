@@ -1,0 +1,15 @@
+[master]
+jenkins-master ansible_host=${master_public_ip} 
+
+[worker]
+jenkins-worker ansible_host=${worker_private_ip} ansible_ssh_common_args='-o ProxyCommand="ssh -i ${private_key_path} -o StrictHostKeyChecking=accept-new -W %h:%p ubuntu@${master_public_ip}" -o StrictHostKeyChecking=accept-new'
+
+[jenkins:children]
+master
+worker
+
+[all:vars]
+ansible_user=ubuntu
+ansible_ssh_private_key_file=${private_key_path}
+ansible_python_interpreter=/usr/bin/python3
+ansible_ssh_common_args='-o StrictHostKeyChecking=accept-new'
