@@ -1,7 +1,7 @@
 
 ---
 - name: Install and configure Jenkins Master
-  hosts: jenkins_master
+  hosts: master
   become: true
   gather_facts: false
 
@@ -27,14 +27,6 @@
         update_cache: true
         cache_valid_time: 3600
 
-    - name: Install Java 21
-      ansible.builtin.apt:
-        name:
-          - fontconfig
-          - openjdk-21-jre
-          - wget
-        state: present
-        
     - name: Install Java 21
       ansible.builtin.apt:
         name:
@@ -86,3 +78,14 @@
     - name: Show Jenkins status
       ansible.builtin.debug:
         msg: "Jenkins status: {{ jenkins_status.stdout }}"
+    
+    - name: Get Jenkins initial admin password
+      ansible.builtin.command:
+        cmd: cat /var/lib/jenkins/secrets/initialAdminPassword
+      register: jenkins_initial_password
+      changed_when: false 
+
+    - name: Display Jenkins initial admin password
+      ansible.builtin.debug:
+        msg: |
+          Jenkins initial admin password: {{ jenkins_initial_password.stdout }}    
